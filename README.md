@@ -1,6 +1,6 @@
 # FanBridge 0.1.0 — initial hardware prototype
 
-FanBridge is a Linux USB-serial fan controller prototype for a Seeed Studio XIAO RP2350 and a SATA-powered Ocypus PWM hub. This repository contains the Ubuntu-side Python application. The Arduino sketch is kept in `firmware/` for convenient access in the source repository, but it is maintained and flashed separately from the Ubuntu package.
+FanBridge is a Linux USB-serial fan controller prototype for a Seeed Studio XIAO RP2350 and a SATA-powered Ocypus PWM hub. **The minimum supported operating system is Ubuntu Server 20.04 LTS (Focal Fossa) or newer.** FanBridge requires Python 3.8 or newer, `python3-serial`, and `systemd`; older Ubuntu releases are not supported by the package's declared Python dependency. This repository contains the Ubuntu-side Python application. The Arduino sketch is kept in `firmware/` for convenient access in the source repository, but it is maintained and flashed separately from the Ubuntu package.
 
 ## Hardware
 
