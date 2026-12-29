@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  systemctl daemon-reload || true
+  systemctl enable fanbridge.service >/dev/null 2>&1 || true
+  if systemctl is-active --quiet fanbridge.service; then
+    systemctl try-restart fanbridge.service || true
+  fi
+fi
+exit 0

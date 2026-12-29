@@ -37,4 +37,6 @@ class Controller:
             elif line in ('ACTIVE','INSTALLED'):self.last_status=line
     def close(self):
         if self.ser:
+            try:self.send('STOP')
+            except Exception:pass
             self.ser.close()

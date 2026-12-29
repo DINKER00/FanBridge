@@ -1,18 +1,57 @@
 # FanBridge 0.1.0 — initial hardware prototype
 
-FanBridge is a Linux USB-serial fan controller prototype for a XIAO RP2350 and a SATA-powered PWM hub. This source ZIP contains the Ubuntu-side Python application and a separate Arduino sketch under `firmware/` for convenience; the sketch is intended to be maintained/flashed separately from the Linux package.
+FanBridge is a Linux USB-serial fan controller prototype for a Seeed Studio XIAO RP2350 and a SATA-powered Ocypus PWM hub. This repository contains the Ubuntu-side Python application. The Arduino sketch is kept in `firmware/` for convenient access in the source repository, but it is maintained and flashed separately from the Ubuntu package.
 
-## Install
+## Hardware
 
-Extract the ZIP, enter `FanBridge/`, then run:
+The planned hardware consists of:
+
+- [Ocypus Delta EH10 PWM fan hub](https://www.amazon.com/Ocypus-Delta-EH10-Controller-Protection/dp/B0DS22F6BD/)
+- [Seeed Studio XIAO RP2350 (pre-soldered)](https://www.amazon.com/Pre-Soldered-Microcontroller-MicroPython-CircuitPython-Interfaces/dp/B0DRNX2J6F/)
+- [Female Dupont jumper wires (40-piece pack)](https://www.amazon.com/Chanzon-Female-Ribbon-Jumper-Dupont/dp/B09FP1WF8Q/)
+- [USB-C data cable](https://www.amazon.com/Cable-3FT-LDLrui-Android-MacBook-Nintendo/dp/B08NXJKNNL/)
+
+The EH10's main three-pin PWM IN connection is used for the control signals. Its separate ARGB connection is not used. Three individual female Dupont leads connect ground, PWM and tachometer; the hub receives its power through SATA. The +12 V pin is not connected to the XIAO.
+
+| EH10 PWM IN signal | XIAO RP2350 |
+| --- | --- |
+| Ground | GND |
+| PWM | GPIO26 / D0 |
+| Tachometer | GPIO27 / D1 |
+
+## One-command installation
+
+To install FanBridge on Ubuntu Server, run this single command:
 
 ```bash
-sudo ./install.sh
-sudo fanbridge setup
-sudo systemctl start fanbridge.service
+curl -fsSL https://raw.githubusercontent.com/DINKER00/FanBridge/main/install.sh | sudo bash
 ```
 
-The installer installs Python 3, pyserial and lm-sensors using APT. It does **not** configure a Linux hwmon driver for the serial RPM value. The current prototype reports measured RPM through `fanbridge speed`/`fanbridge status`; `sensors` integration is not implemented because that requires a real kernel hwmon bridge/driver, not an lm-sensors config entry.
+The installer builds and installs FanBridge as a Debian package, installs any missing runtime dependencies after asking permission, and preserves an existing `/etc/fanbridge/config.json`. If the signed FanBridge APT repository has already been published, the installer also registers it automatically. After that, FanBridge appears in normal APT update checks and is upgraded with:
+
+```bash
+sudo apt update
+sudo apt upgrade
+```
+
+If the APT repository has not been published yet when you first install FanBridge, the package still installs, but automatic APT updates are not registered. Rerun the same installer command once the repository is live.
+
+## Publishing the APT repository
+
+The repository includes a GitHub Actions workflow at `.github/workflows/release-apt.yml`. It builds the `.deb`, signs the APT metadata, and publishes the repository to GitHub Pages when a `vX.Y.Z` tag is pushed. The tag must match `src/fanbridge/__init__.py`.
+
+One-time GitHub setup:
+
+1. Generate a dedicated signing key on a trusted computer. For example: `gpg --quick-generate-key "FanBridge APT Signing" rsa4096 sign 2y`. Use a key without a passphrase so the unattended release workflow can sign packages; protect the private key and keep it out of Git.
+2. Get the key fingerprint with `gpg --list-secret-keys --with-colons "FanBridge APT Signing"` (the fingerprint is the value on the `fpr` record).
+3. Add `gpg --armor --export-secret-keys FINGERPRINT` output as the repository Actions secret `APT_SIGNING_PRIVATE_KEY`.
+4. Add the full fingerprint as the Actions secret `APT_SIGNING_KEY_ID`.
+5. In the repository's **Settings → Pages**, select **GitHub Actions** as the build and deployment source.
+6. Push a matching release tag, for example `v0.1.0` when the source version is `0.1.0`.
+
+The workflow publishes the signed repository at `https://dinker00.github.io/FanBridge/`. The installer trusts the downloaded key only as the APT repository's signing key and APT verifies the signed repository metadata before accepting packages. Do not replace or commit the private signing key.
+
+To build a package locally, run `packaging/build-deb.sh`. The resulting `fanbridge_VERSION_all.deb` is a normal Debian package and can also be installed directly with `sudo apt install ./fanbridge_VERSION_all.deb`. Once the signed repository is registered on a machine, FanBridge can be installed on that machine or another configured machine with the ordinary command `sudo apt install fanbridge`.
 
 ## Firmware
 
@@ -33,8 +72,9 @@ Open `firmware/FanBridge_XIAO_RP2350.ino` in Arduino IDE with the Earle Philhowe
 - CPU temperature is read from coretemp hwmon; GPU temperature requires working `nvidia-smi`.
 - `balanced` requires both CPU and GPU sensors. Missing selected sensors cause a safety fault and a STOP command.
 - No per-fan RPM telemetry is claimed. The configured fan count and RPM range are metadata only.
-- The `install.sh` is a local source installer, not the final signed APT repository installer. GitHub Pages, package signing, Debian build metadata and automated upgrades are not configured in this prototype.
+- `lm-sensors` RPM integration through the `sensors` command is not implemented. FanBridge reports RPM through its own CLI; exposing serial RPM as a Linux hwmon device requires a real kernel hwmon bridge/driver.
+- The APT publishing workflow is included but is not live until the GitHub Pages setting and signing-key Actions secrets are configured and a matching version tag is published.
 
 ## Configuration
 
-`/etc/fanbridge/config.json` is created from `config/default.json`. The daemon runs as root via systemd to access serial and hwmon interfaces. Profiles adjust ramp start temperatures: Quiet +7°C, Balanced 0°C, Cool -7°C. PWM minimum defaults to 25%; full-speed is 100%.
+`/etc/fanbridge/config.json` is created from `config/default.json` only if no configuration already exists. The daemon runs as root via systemd to access serial and hwmon interfaces. Profiles adjust ramp start temperatures: Quiet +7°C, Balanced 0°C, Cool -7°C. PWM minimum defaults to 25%; full-speed is 100%.

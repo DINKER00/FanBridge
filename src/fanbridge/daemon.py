@@ -16,7 +16,6 @@ def run():
                 temps=get_temps(cfg['temperature_source'])
                 pwm=calculate_pwm(temps,cfg)
                 # A failed/invalid sensor read exits to firmware watchdog full-speed state.
-                if not dev.last_status == 'ACTIVE': dev.send('ACTIVE'); dev.last_status='ACTIVE'
                 if pwm != last_pwm: dev.send(f'SET_PWM {pwm}'); last_pwm=pwm
                 dev.send('PING'); dev.read_lines()
             except Exception as e:
@@ -26,6 +25,3 @@ def run():
                 time.sleep(2)
             time.sleep(max(.2,float(cfg['poll_interval'])))
     finally: dev.close()
-
-if __name__ == '__main__':
-    run()
