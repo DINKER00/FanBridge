@@ -37,9 +37,11 @@ jobs:
           }
 
       - name: Build Debian package
+        shell: bash
         run: bash packaging/build-deb.sh --output "$RUNNER_TEMP/debs"
 
       - name: Install APT repository tools
+        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y aptly gnupg
@@ -48,17 +50,36 @@ jobs:
         env:
           APT_SIGNING_PRIVATE_KEY: ${{ secrets.APT_SIGNING_PRIVATE_KEY }}
           APT_SIGNING_KEY_ID: ${{ secrets.APT_SIGNING_KEY_ID }}
+          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
         shell: bash
         run: |
+          set -Eeuo pipefail
           test -n "$APT_SIGNING_PRIVATE_KEY" || { echo "Missing APT_SIGNING_PRIVATE_KEY secret" >&2; exit 1; }
           test -n "$APT_SIGNING_KEY_ID" || { echo "Missing APT_SIGNING_KEY_ID secret" >&2; exit 1; }
+          test -n "$APT_SIGNING_PASSPHRASE" || { echo "Missing APT_SIGNING_PASSPHRASE secret" >&2; exit 1; }
+
           printf '%s' "$APT_SIGNING_PRIVATE_KEY" | gpg --batch --import
+
           mkdir -p "$RUNNER_TEMP/fanbridge-public"
           gpg --batch --export "$APT_SIGNING_KEY_ID" > "$RUNNER_TEMP/fanbridge-public/fanbridge-archive-keyring.gpg"
           test -s "$RUNNER_TEMP/fanbridge-public/fanbridge-archive-keyring.gpg"
+
+          # Keep the passphrase in a runner-temporary file with owner-only permissions.
+          umask 077
+          PASSPHRASE_FILE="$RUNNER_TEMP/apt-signing-passphrase"
+          printf '%s' "$APT_SIGNING_PASSPHRASE" > "$PASSPHRASE_FILE"
+          unset APT_SIGNING_PASSPHRASE
+          trap 'rm -f "$PASSPHRASE_FILE"' EXIT
+
           aptly repo create -distribution=stable -component=main fanbridge
           aptly repo add fanbridge "$RUNNER_TEMP/debs"/*.deb
-          aptly publish repo -batch -gpg-key="$APT_SIGNING_KEY_ID" -distribution=stable -architectures=amd64,arm64 fanbridge
+          aptly publish repo \
+            -batch \
+            -gpg-key="$APT_SIGNING_KEY_ID" \
+            -passphrase-file="$PASSPHRASE_FILE" \
+            -distribution=stable \
+            -architectures=amd64,arm64 \
+            fanbridge
           cp -a "$HOME/.aptly/public/." "$RUNNER_TEMP/fanbridge-public/"
 
       - name: Configure GitHub Pages

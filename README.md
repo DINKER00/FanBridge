@@ -42,12 +42,12 @@ The repository includes a GitHub Actions workflow at `.github/workflows/release-
 
 One-time GitHub setup:
 
-1. Generate a dedicated signing key on a trusted computer. For example: `gpg --quick-generate-key "FanBridge APT Signing" rsa4096 sign 2y`. Use a key without a passphrase so the unattended release workflow can sign packages; protect the private key and keep it out of Git.
-2. Get the key fingerprint with `gpg --list-secret-keys --with-colons "FanBridge APT Signing"` (the fingerprint is the value on the `fpr` record).
-3. Add `gpg --armor --export-secret-keys FINGERPRINT` output as the repository Actions secret `APT_SIGNING_PRIVATE_KEY`.
-4. Add the full fingerprint as the Actions secret `APT_SIGNING_KEY_ID`.
+1. Create a dedicated GPG signing key on a trusted computer and keep its private material out of Git. A passphrase-protected key is supported by the release workflow.
+2. Get the key fingerprint and add the full fingerprint (without display spaces) as the repository Actions secret `APT_SIGNING_KEY_ID`.
+3. Add the complete ASCII-armored output of `gpg --armor --export-secret-keys FINGERPRINT`, including both `BEGIN PGP PRIVATE KEY BLOCK` and `END PGP PRIVATE KEY BLOCK` lines, as `APT_SIGNING_PRIVATE_KEY`.
+4. Add the key's passphrase as `APT_SIGNING_PASSPHRASE`. Do not share this value or commit it to the repository.
 5. In the repository's **Settings → Pages**, select **GitHub Actions** as the build and deployment source.
-6. Push a matching release tag, for example `v0.1.0` when the source version is `0.1.0`.
+6. Push a matching release tag, for example `v0.1.0` when the source version is `0.1.0`, or manually run the workflow from the Actions tab.
 
 The workflow publishes the signed repository at `https://dinker00.github.io/FanBridge/`. The installer trusts the downloaded key only as the APT repository's signing key and APT verifies the signed repository metadata before accepting packages. Do not replace or commit the private signing key.
 
