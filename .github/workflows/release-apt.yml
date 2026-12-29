@@ -37,7 +37,7 @@ jobs:
           }
 
       - name: Build Debian package
-        run: packaging/build-deb.sh --output "$RUNNER_TEMP/debs"
+        run: bash packaging/build-deb.sh --output "$RUNNER_TEMP/debs"
 
       - name: Install APT repository tools
         run: |
