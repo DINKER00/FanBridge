@@ -1,0 +1,1 @@
+{"temperature_source":"cpu","fan_count":3,"min_rpm":500,"max_rpm":2000,"profile":"balanced","pwm_min":25,"pwm_max":100,"cpu_start":45,"cpu_full":80,"gpu_start":45,"gpu_full":80,"serial_port":"auto","baudrate":115200,"tach_pulses_per_rev":2,"poll_interval":1.0}

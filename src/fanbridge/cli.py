@@ -1,0 +1,45 @@
+import argparse,json,sys,time
+from pathlib import Path
+from . import __version__
+from .core import load_config,CONFIG,get_temps,calculate_pwm
+from .device import Controller
+
+def setup():
+    cfg=load_config()
+    def ask(label,default,cast=str):
+        raw=input(f'{label} [{default}]: ').strip()
+        try:return cast(raw) if raw else default
+        except Exception: raise SystemExit(f'Invalid value for {label}')
+    cfg['temperature_source']=ask('Temperature source (cpu/gpu/balanced)',cfg['temperature_source']).lower()
+    if cfg['temperature_source'] not in ('cpu','gpu','balanced'): raise SystemExit('Choose cpu, gpu or balanced')
+    cfg['fan_count']=ask('Connected fan count',cfg['fan_count'],int)
+    cfg['min_rpm']=ask('Lowest fan minimum RPM',cfg['min_rpm'],int)
+    cfg['max_rpm']=ask('Highest fan maximum RPM',cfg['max_rpm'],int)
+    cfg['profile']=ask('Cooling profile (quiet/balanced/cool)',cfg['profile']).lower()
+    if cfg['fan_count']<1 or cfg['min_rpm']<0 or cfg['max_rpm']<=cfg['min_rpm']: raise SystemExit('Fan count/RPM range is invalid')
+    if cfg['profile'] not in ('quiet','balanced','cool'): raise SystemExit('Invalid profile')
+    dev=Controller(cfg['serial_port'],cfg['baudrate']).connect(); dev.close()
+    # Validate the selected temperature source before saving.
+    get_temps(cfg['temperature_source'])
+    CONFIG.parent.mkdir(parents=True,exist_ok=True); CONFIG.write_text(json.dumps(cfg,indent=2)+'\n'); CONFIG.chmod(0o640)
+    print(f'Configuration saved to {CONFIG}. Enable/restart fanbridge.service to activate.')
+
+def main():
+    p=argparse.ArgumentParser(prog='fanbridge'); sub=p.add_subparsers(dest='cmd',required=True)
+    sub.add_parser('setup'); sub.add_parser('status'); sub.add_parser('temperature'); sub.add_parser('speed'); sub.add_parser('stop'); sub.add_parser('restart'); sub.add_parser('config'); sub.add_parser('version')
+    a=p.parse_args()
+    if a.cmd=='setup':setup();return
+    if a.cmd=='version':print(__version__);return
+    if a.cmd=='config':print(json.dumps(load_config(),indent=2));return
+    if a.cmd=='temperature':print(json.dumps(get_temps(load_config()['temperature_source']),indent=2));return
+    if a.cmd in ('stop','restart'):
+        import subprocess
+        subprocess.run(['systemctl',a.cmd,'fanbridge.service'],check=True);return
+    cfg=load_config(); d=Controller(cfg['serial_port'],cfg['baudrate']).connect()
+    try:
+        d.send('PING'); time.sleep(.1);d.read_lines()
+        if a.cmd=='speed':print(f"Commanded PWM: managed by daemon; measured RPM: {d.rpm if d.rpm is not None else 'not reported'}")
+        else:
+            print(f"Controller: {d.port}\nFirmware state: {d.last_status}\nTemperature: {get_temps(cfg['temperature_source'])}\nMeasured RPM: {d.rpm if d.rpm is not None else 'not reported'}")
+    finally:d.close()
+if __name__=='__main__':main()
