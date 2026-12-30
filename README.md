@@ -1,80 +1,149 @@
-# FanBridge 0.1.0 — initial hardware prototype
+# FanBridge
 
-FanBridge is a Linux USB-serial fan controller prototype for a Seeed Studio XIAO RP2350 and a SATA-powered Ocypus PWM hub. **The minimum supported operating system is Ubuntu Server 20.04 LTS (Focal Fossa) or newer.** FanBridge requires Python 3.8 or newer, `python3-serial`, and `systemd`; older Ubuntu releases are not supported by the package's declared Python dependency. This repository contains the Ubuntu-side Python application. The Arduino sketch is kept in `firmware/` for convenient access in the source repository, but it is maintained and flashed separately from the Ubuntu package.
+FanBridge is a Linux PWM fan controller for Ubuntu Server. It uses a USB-connected microcontroller and compatible PWM fan hub to control connected fans according to system temperature, without relying on motherboard PWM fan-control support. **Ubuntu Server 20.04 LTS or newer is required.** FanBridge also requires compatible, separately prepared microcontroller firmware and the supported controller hardware described below.
 
-## Hardware
+## What FanBridge does
 
-The planned hardware consists of:
+- Reads CPU temperature, NVIDIA GPU temperature, or both.
+- Automatically adjusts the commanded fan PWM level as temperatures change.
+- Runs in the background as a system service.
+- Provides commands to check controller status, temperatures, and reported fan speed.
 
-- [Ocypus Delta EH10 PWM fan hub](https://www.amazon.com/Ocypus-Delta-EH10-Controller-Protection/dp/B0DS22F6BD/)
-- [Seeed Studio XIAO RP2350 (pre-soldered)](https://www.amazon.com/Pre-Soldered-Microcontroller-MicroPython-CircuitPython-Interfaces/dp/B0DRNX2J6F/)
-- [Female Dupont jumper wires (40-piece pack)](https://www.amazon.com/Chanzon-Female-Ribbon-Jumper-Dupont/dp/B09FP1WF8Q/)
-- [USB-C data cable](https://www.amazon.com/Cable-3FT-LDLrui-Android-MacBook-Nintendo/dp/B08NXJKNNL/)
+FanBridge offers three cooling profiles:
 
-The EH10's main three-pin PWM IN connection is used for the control signals. Its separate ARGB connection is not used. Three individual female Dupont leads connect ground, PWM and tachometer; the hub receives its power through SATA. The +12 V pin is not connected to the XIAO.
+- **Quiet** — delays the fan-speed ramp as temperatures rise.
+- **Balanced** — uses the standard temperature response.
+- **Cool** — begins increasing fan speed at lower temperatures.
 
-| EH10 PWM IN signal | XIAO RP2350 |
-| --- | --- |
-| Ground | GND |
-| PWM | GPIO26 / D0 |
-| Tachometer | GPIO27 / D1 |
+## Requirements
 
-## One-command installation
+- Ubuntu Server 20.04 LTS or newer.
+- A compatible USB-connected microcontroller running FanBridge firmware.
+- A compatible PWM fan hub and correctly connected PWM/tachometer signals.
+- `curl` for the installer. The installer checks for required system packages and asks before installing any that are missing.
+- For CPU temperature monitoring, a supported CPU temperature sensor exposed through Linux `hwmon` (the `coretemp` driver is used where applicable).
+- For GPU temperature monitoring, an NVIDIA GPU with working `nvidia-smi`.
 
-To install FanBridge on Ubuntu Server, run this single command:
+The current hardware prototype uses a Seeed Studio XIAO RP2350 and an Ocypus Delta EH10 PWM hub.
+
+## Install
+
+Run this command on the Ubuntu Server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/DINKER00/FanBridge/main/install.sh | sudo bash
 ```
 
-The installer builds and installs FanBridge as a Debian package, installs any missing runtime dependencies after asking permission, and preserves an existing `/etc/fanbridge/config.json`. If the signed FanBridge APT repository has already been published, the installer also registers it automatically. After that, FanBridge appears in normal APT update checks and is upgraded with:
+The installer downloads and installs FanBridge. If required dependencies are missing, it displays the packages and asks whether you want to install them. Answer `Y` to continue or `N` to cancel.
+
+## Initial setup
+
+After installation, run:
 
 ```bash
-sudo apt update
-sudo apt upgrade
+sudo fanbridge setup
 ```
 
-If the APT repository has not been published yet when you first install FanBridge, the package still installs, but automatic APT updates are not registered. Rerun the same installer command once the repository is live.
+The setup command interactively asks for:
 
-## Publishing the APT repository
+1. **Temperature source** — `cpu`, `gpu`, or `balanced` (both CPU and GPU).
+2. **Connected fan count** — the number of fans connected to the hub.
+3. **Minimum and maximum RPM** — the configured fan-speed range.
+4. **Cooling profile** — `quiet`, `balanced`, or `cool`.
 
-The repository includes a GitHub Actions workflow at `.github/workflows/release-apt.yml`. It builds the `.deb`, signs the APT metadata, and publishes the repository to GitHub Pages when a `vX.Y.Z` tag is pushed. The tag must match `src/fanbridge/__init__.py`.
+Press Enter to accept the displayed default for a question. Setup checks that it can communicate with the controller and read the selected temperature source before saving the configuration. GPU and balanced modes require a working NVIDIA `nvidia-smi`; balanced mode requires both CPU and GPU temperature readings.
 
-One-time GitHub setup:
+The configuration is stored at `/etc/fanbridge/config.json`.
 
-1. Create a dedicated GPG signing key on a trusted computer and keep its private material out of Git. A passphrase-protected key is supported by the release workflow.
-2. Get the key fingerprint and add the full fingerprint (without display spaces) as the repository Actions secret `APT_SIGNING_KEY_ID`.
-3. Add the complete ASCII-armored output of `gpg --armor --export-secret-keys FINGERPRINT`, including both `BEGIN PGP PRIVATE KEY BLOCK` and `END PGP PRIVATE KEY BLOCK` lines, as `APT_SIGNING_PRIVATE_KEY`.
-4. Add the key's passphrase as `APT_SIGNING_PASSPHRASE`. Do not share this value or commit it to the repository.
-5. In the repository's **Settings → Pages**, select **GitHub Actions** as the build and deployment source.
-6. Push a matching release tag, for example `v0.1.0` when the source version is `0.1.0`, or manually run the workflow from the Actions tab.
+## Start and manage the service
 
-The workflow publishes the signed repository at `https://dinker00.github.io/FanBridge/`. The installer trusts the downloaded key only as the APT repository's signing key and APT verifies the signed repository metadata before accepting packages. Do not replace or commit the private signing key.
+Start FanBridge:
 
-To build a package locally, run `packaging/build-deb.sh`. The resulting `fanbridge_VERSION_all.deb` is a normal Debian package and can also be installed directly with `sudo apt install ./fanbridge_VERSION_all.deb`. Once the signed repository is registered on a machine, FanBridge can be installed on that machine or another configured machine with the ordinary command `sudo apt install fanbridge`.
+```bash
+sudo systemctl start fanbridge.service
+```
 
-## Firmware
+Enable it to start automatically at boot:
 
-Open `firmware/FanBridge_XIAO_RP2350.ino` in Arduino IDE with the Earle Philhower RP2040/RP2350 core and Adafruit NeoPixel library. Select the XIAO RP2350 board and flash. Verify board-core pin aliases and onboard RGB LED wiring against the exact board revision before flashing. The firmware uses D0/GPIO26 for PWM and D1/GPIO27 for tach.
+```bash
+sudo systemctl enable fanbridge.service
+```
 
-## Protocol
+Check the service:
 
-115200 baud, newline-delimited commands: `FANBRIDGE? 1`, `INSTALLED`, `ACTIVE`, `SET_PWM 0..100`, `PING`, `STOP`. Firmware reports `FANBRIDGE_DEVICE ...` and `RPM <integer>`.
+```bash
+sudo systemctl status fanbridge.service
+```
 
-## Current limitations — read before use
+## FanBridge commands
 
-- This is an initial source prototype, not a validated release. It has not been tested on the user's exact hub/board/Ubuntu image.
-- PWM generation depends on the selected Arduino RP2350 core's `analogWriteFreq()` support. Confirm the output is 25 kHz with suitable test equipment before connecting the hub.
-- The fan hub's tach output must be verified. Firmware assumes 2 tach pulses/revolution and a single tach signal. Change `PULSES_PER_REV` if the hub/fan specification differs.
-- Firmware's `STOP` and watchdog state request 100% PWM, but the exact electrical fail-safe behavior depends on the hub input interface.
-- The RGB LED code assumes an addressable WS2812 LED on GPIO22 with power enable GPIO23; verify against the board revision.
-- `fanbridge speed` reads live tach data only while the service/controller is active. The CLI's short connection can report no recent RPM sample.
-- CPU temperature is read from coretemp hwmon; GPU temperature requires working `nvidia-smi`.
-- `balanced` requires both CPU and GPU sensors. Missing selected sensors cause a safety fault and a STOP command.
-- No per-fan RPM telemetry is claimed. The configured fan count and RPM range are metadata only.
-- `lm-sensors` RPM integration through the `sensors` command is not implemented. FanBridge reports RPM through its own CLI; exposing serial RPM as a Linux hwmon device requires a real kernel hwmon bridge/driver.
-- The APT publishing workflow is included but is not live until the GitHub Pages setting and signing-key Actions secrets are configured and a matching version tag is published.
+```bash
+sudo fanbridge status       # Controller, temperature, and RPM status
+sudo fanbridge temperature  # Read the configured temperature source
+sudo fanbridge speed        # Show commanded PWM and reported RPM
+sudo fanbridge config       # Display the current configuration
+sudo fanbridge restart      # Restart the service
+sudo fanbridge stop         # Stop the service
+fanbridge version           # Display the installed version
+```
 
-## Configuration
+RPM is reported only when a recent tachometer reading is available from the controller. FanBridge does not currently expose the controller's RPM data as a standard Linux `hwmon` sensor.
 
-`/etc/fanbridge/config.json` is created from `config/default.json` only if no configuration already exists. The daemon runs as root via systemd to access serial and hwmon interfaces. Profiles adjust ramp start temperatures: Quiet +7°C, Balanced 0°C, Cool -7°C. PWM minimum defaults to 25%; full-speed is 100%.
+## Hardware setup (current prototype)
+
+FanBridge currently documents one hardware configuration. The four parts used for the controller connection are:
+
+1. **PWM fan hub:** [Ocypus Delta EH10 PWM fan hub](https://www.amazon.com/Ocypus-Delta-EH10-Controller-Protection/dp/B0DS22F6BD/). It distributes power and the PWM control signal to the connected fans. Connect the hub's SATA power lead to an appropriate SATA power connector from the PC power supply.
+2. **Microcontroller:** [Seeed Studio XIAO RP2350 (pre-soldered)](https://www.amazon.com/Pre-Soldered-Microcontroller-MicroPython-CircuitPython-Interfaces/dp/B0DRNX2J6F/). This receives commands from the Ubuntu server over USB and generates the fan PWM signal.
+3. **Jumper wires:** [Female Dupont jumper wires](https://www.amazon.com/Chanzon-Female-Ribbon-Jumper-Dupont/dp/B09FP1WF8Q/) to connect the controller signal pins to the hub's motherboard-control lead or a suitable breakout.
+4. **USB cable:** A USB-C data cable to connect the XIAO RP2350 to the Ubuntu server. A charge-only cable will not work.
+
+Your fans must also be compatible with the hub and connected to its fan outputs. The hub must be powered by the PC power supply; the XIAO is powered through USB. Do not try to power the fans or the hub from the microcontroller.
+
+### Signal connections
+
+The firmware in this repository is written for these XIAO RP2350 pins:
+
+| XIAO RP2350 pin | Hub signal | Purpose |
+|---|---|---|
+| D0 / GPIO26 | PWM control input | Carries the 25 kHz fan-speed control signal. |
+| D1 / GPIO27 | Tachometer output | Reads the hub's fan-speed pulse signal. |
+| GND | Signal ground | Provides a common signal reference. |
+| — | +12 V supply | **Do not connect this to the XIAO.** |
+
+Use the hub manufacturer's documentation to identify the PWM, tachometer, ground, and +12 V conductors on the exact EH10 cable/revision. Do not identify them by wire colour or connector position alone. The jumper wires connect only the required signal conductors; leave the +12 V conductor isolated and unconnected to the microcontroller. Do not connect the XIAO to the hub until the signal pinout and electrical levels have been verified for the exact hardware revision. If the pinout or signal compatibility is unclear, stop and confirm it with the hardware documentation rather than guessing.
+
+### Assembly and first connection
+
+1. Leave the PC and its power supply switched off while arranging the wiring.
+2. Connect the fans to the EH10 fan outputs and connect the hub's SATA power lead to the PC power supply.
+3. Identify the hub's PWM control, tachometer, and ground conductors from the EH10 documentation. Confirm that the signal levels are compatible with the XIAO RP2350's 3.3 V GPIO. Do not connect the +12 V conductor to the XIAO.
+4. Connect XIAO D0 to the hub PWM control signal, XIAO D1 to the tachometer signal, and XIAO GND to signal ground using the jumper wires.
+5. Recheck every connection before restoring power. Connect the XIAO to the Ubuntu server with the USB-C data cable.
+
+The hub supplies fan power separately; the USB connection is for controller communication and microcontroller power. FanBridge sends PWM commands from the Ubuntu service to the XIAO over USB serial. The firmware generates the PWM signal and reports tachometer-derived RPM readings back to the server.
+
+### Flash the microcontroller firmware
+
+The firmware is separate from the Ubuntu package and must be uploaded to the XIAO RP2350 once before FanBridge can control the hub. The sketch is `firmware/FanBridge_XIAO_RP2350.ino`.
+
+1. Install Arduino IDE and the Earle Philhower RP2040/RP2350 Arduino core.
+2. Install the **Adafruit NeoPixel** library through Arduino IDE's Library Manager.
+3. Open `firmware/FanBridge_XIAO_RP2350.ino`, select the Seeed Studio XIAO RP2350 board, and select its USB serial port.
+4. Compile and upload the sketch to the XIAO.
+5. Connect the XIAO to the Ubuntu server and confirm that it is detected before running `sudo fanbridge setup`.
+
+The firmware uses 115200-baud USB serial communication, a 25 kHz PWM output on D0, and a tachometer input on D1. It also has a watchdog: if active communication is lost, it stops active control and requests 100% PWM. The actual fan response to that state depends on the hub and fan hardware.
+
+After the hardware is connected and firmware is flashed, continue with the [Initial setup](#initial-setup) instructions above. Setup checks communication with the controller and the selected temperature source before saving the configuration.
+
+## Current prototype limitations
+
+FanBridge is an early hardware prototype. Compatibility with other microcontrollers, hubs, motherboard sensor layouts, and Ubuntu configurations is not guaranteed.
+
+- The current firmware relies on the selected RP2350 Arduino core's `analogWriteFreq()` support for PWM generation.
+- Verify the hub's tachometer behavior and the firmware's tachometer pulse assumption for your hardware.
+- CPU temperature detection depends on a supported Linux `hwmon` sensor being available.
+- GPU temperature detection requires a working NVIDIA `nvidia-smi` command.
+- The configured fan count and RPM range are setup metadata; individual fan RPM telemetry is not provided.
+- If a temperature read or controller operation fails, FanBridge reports a safety fault and requests the firmware's STOP state. The resulting electrical fail-safe behavior depends on the connected hub and firmware.
