@@ -29,7 +29,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     archive.extractall(sys.argv[2])
 PYZIP
 SOURCE_DIR="$TMP_DIR/source/${REPO_NAME}-${REPO_BRANCH}"
-[[ -x "$SOURCE_DIR/packaging/build-deb.sh" ]] || { echo "The downloaded repository is missing packaging/build-deb.sh." >&2; exit 1; }
+[[ -f "$SOURCE_DIR/packaging/build-deb.sh" ]] || { echo "The downloaded repository is missing packaging/build-deb.sh." >&2; exit 1; }
 
 REQUIRED_PACKAGES=(python3 python3-serial systemd)
 MISSING_PACKAGES=()
@@ -50,7 +50,7 @@ if ((${#MISSING_PACKAGES[@]})); then
 fi
 
 mkdir -p "$TMP_DIR/debs"
-"$SOURCE_DIR/packaging/build-deb.sh" --output "$TMP_DIR/debs"
+bash "$SOURCE_DIR/packaging/build-deb.sh" --output "$TMP_DIR/debs"
 DEB_FILE="$(find "$TMP_DIR/debs" -maxdepth 1 -name 'fanbridge_*.deb' -print -quit)"
 [[ -n "$DEB_FILE" ]] || { echo "The FanBridge Debian package was not produced." >&2; exit 1; }
 echo "Installing FanBridge as a Debian package..."
@@ -67,8 +67,8 @@ if curl -fsSL "$KEY_URL" -o "$TMP_DIR/fanbridge-archive-keyring.gpg" \
   if apt-get update; then
     echo "Signed FanBridge APT repository registered. Future updates arrive through sudo apt upgrade."
   else
-    rm -f /etc/apt/sources.list.d/fanbridge.list
-    echo "FanBridge installed, but APT repository validation failed. The repository source was not kept." >&2
+    rm -f /etc/apt/sources.list.d/fanbridge.list /usr/share/keyrings/fanbridge-archive-keyring.gpg
+    echo "FanBridge installed, but APT repository validation failed. The repository source and key were not kept." >&2
   fi
 else
   echo "FanBridge is installed, but its signed APT repository is not published yet."

@@ -1,2 +1,0 @@
-# Allow the root-owned systemd service to access USB serial devices.
-# No fixed VID/PID is used until the firmware USB identity is finalized.

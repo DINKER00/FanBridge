@@ -48,7 +48,7 @@ The setup command interactively asks for:
 
 1. **Temperature source** — `cpu`, `gpu`, or `balanced` (both CPU and GPU).
 2. **Connected fan count** — the number of fans connected to the hub.
-3. **Minimum and maximum RPM** — the configured fan-speed range.
+3. **Minimum and maximum RPM** — saved as reference metadata; they do not currently calibrate or limit the PWM output.
 4. **Cooling profile** — `quiet`, `balanced`, or `cool`.
 
 Press Enter to accept the displayed default for a question. Setup checks that it can communicate with the controller and read the selected temperature source before saving the configuration. GPU and balanced modes require a working NVIDIA `nvidia-smi`; balanced mode requires both CPU and GPU temperature readings.
@@ -87,7 +87,16 @@ sudo fanbridge stop         # Stop the service
 fanbridge version           # Display the installed version
 ```
 
-RPM is reported only when a recent tachometer reading is available from the controller. FanBridge does not currently expose the controller's RPM data as a standard Linux `hwmon` sensor.
+RPM is reported only when a recent tachometer reading is available from the controller. FanBridge does not currently expose the controller's RPM data as a standard Linux `hwmon` sensor. The configured fan count and RPM range are currently informational metadata; they do not provide per-fan control or closed-loop RPM regulation.
+
+
+## Uninstall
+
+To remove FanBridge, its configuration, and the APT repository entry/key installed by the installer, run:
+
+```bash
+sudo apt purge fanbridge && sudo apt autoremove
+```
 
 ## Hardware setup (current prototype)
 

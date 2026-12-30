@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.1
+
+- Fixed the source installer so it can build from GitHub ZIP downloads without executable file-mode metadata.
+- Corrected controller shutdown behavior so read-only CLI commands do not send a fan STOP command.
+- Re-arm the firmware watchdog after recovering from a temperature/sensor safety fault.
+- Restart the service after serial transport failures so it can reconnect to the controller.
+- Removed an inactive placeholder udev rule that did not match a defined USB VID/PID.
+- Ensure package purge removes the APT source entry and archive key installed by the official installer.
+- Clarified that fan-count and RPM setup values are informational metadata in this prototype.
+
+## 0.1.0
+
+- Initial FanBridge package and XIAO RP2350 firmware release.

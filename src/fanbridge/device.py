@@ -9,6 +9,7 @@ class Controller:
         ports=self.candidates() if self.port=='auto' else [self.port]
         found=[]
         for p in ports:
+            s = None
             try:
                 s=serial.Serial(p,self.baud,timeout=0.35,write_timeout=0.5)
                 time.sleep(1.8); s.reset_input_buffer(); s.write(b'FANBRIDGE? 1\n'); s.flush()
@@ -16,9 +17,14 @@ class Controller:
                 while time.time()<deadline:
                     line=s.readline().decode(errors='replace').strip()
                     if line: lines.append(line)
-                if any(x.startswith('FANBRIDGE_DEVICE ') for x in lines): found.append((p,s))
-                else: s.close()
-            except Exception: continue
+                if any(x.startswith('FANBRIDGE_DEVICE ') for x in lines):
+                    found.append((p,s))
+                    s = None
+            except Exception:
+                pass
+            finally:
+                if s is not None and s.is_open:
+                    s.close()
         if len(found)>1:
             for _,s in found:s.close()
             raise RuntimeError('Multiple FanBridge controllers detected; disconnect all but one and retry')
@@ -36,7 +42,5 @@ class Controller:
                 except ValueError:pass
             elif line in ('ACTIVE','INSTALLED'):self.last_status=line
     def close(self):
-        if self.ser:
-            try:self.send('STOP')
-            except Exception:pass
+        if self.ser and self.ser.is_open:
             self.ser.close()

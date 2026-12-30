@@ -1,6 +1,5 @@
 [Unit]
 Description=FanBridge PWM fan controller
-After=multi-user.target
 [Service]
 Type=simple
 ExecStart=/usr/bin/python3 -m fanbridge.daemon
