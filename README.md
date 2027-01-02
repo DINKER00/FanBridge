@@ -46,12 +46,12 @@ sudo fanbridge setup
 
 The setup command interactively asks for:
 
-1. **Temperature source** — `cpu`, `gpu`, or `balanced` (both CPU and GPU).
-2. **Connected fan count** — the number of fans connected to the hub.
-3. **Minimum and maximum RPM** — saved as reference metadata; they do not currently calibrate or limit the PWM output.
-4. **Cooling profile** — `quiet`, `balanced`, or `cool`.
+1. **Temperature source** — `cpu`, `gpu`, or `balanced` (both CPU and GPU). `balanced` is the suggested default; press Enter to select it.
+2. **Connected fan count** — enter the number of fans connected to the hub.
+3. **Minimum and maximum RPM** — enter the reference values; they do not currently calibrate or limit the PWM output.
+4. **Cooling profile** — enter `quiet`, `balanced`, or `cool`.
 
-Press Enter to accept the displayed default for a question. Setup checks that it can communicate with the controller and read the selected temperature source before saving the configuration. GPU and balanced modes require a working NVIDIA `nvidia-smi`; balanced mode requires both CPU and GPU temperature readings.
+No suggested values are displayed for fan count, RPM references, or cooling profile. Setup checks that it can communicate with the controller and read the selected temperature source before saving the configuration. GPU and balanced modes require a working NVIDIA `nvidia-smi`; balanced mode requires both CPU and GPU temperature readings.
 
 The configuration is stored at `/etc/fanbridge/config.json`.
 

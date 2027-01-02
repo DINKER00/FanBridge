@@ -39,3 +39,6 @@ def run():
         try: dev.send('STOP')
         except Exception: pass
         dev.close()
+
+if __name__ == "__main__":
+    run()

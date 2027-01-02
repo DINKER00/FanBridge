@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Fix the systemd daemon module entry point so the controller service stays running.
+- Recommend Balanced as the default temperature source in setup and package defaults.
+- Remove suggested values from fan count, RPM reference, and cooling profile setup prompts.
+
+
 ## 0.1.1
 
 - Fixed the source installer so it can build from GitHub ZIP downloads without executable file-mode metadata.

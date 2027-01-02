@@ -6,18 +6,21 @@ from .device import Controller
 
 def setup():
     cfg=load_config()
-    def ask(label,default,cast=str):
-        raw=input(f'{label} [{default}]: ').strip()
+    def ask(label,default=None,cast=str):
+        prompt=f'{label} [{default}]: ' if default is not None else f'{label}: '
+        raw=input(prompt).strip()
+        if not raw and default is None:
+            raise SystemExit(f'A value is required for {label}')
         try:return cast(raw) if raw else default
         except Exception: raise SystemExit(f'Invalid value for {label}')
-    cfg['temperature_source']=ask('Temperature source (cpu/gpu/balanced)',cfg['temperature_source']).lower()
+    cfg['temperature_source']=ask('Temperature source (cpu/gpu/balanced)','balanced').lower()
     if cfg['temperature_source'] not in ('cpu','gpu','balanced'): raise SystemExit('Choose cpu, gpu or balanced')
-    cfg['fan_count']=ask('Connected fan count (metadata only)',cfg['fan_count'],int)
-    cfg['min_rpm']=ask('Minimum RPM reference (metadata only)',cfg['min_rpm'],int)
-    cfg['max_rpm']=ask('Maximum RPM reference (metadata only)',cfg['max_rpm'],int)
-    cfg['profile']=ask('Cooling profile (quiet/balanced/cool)',cfg['profile']).lower()
+    cfg['fan_count']=ask('Connected fan count (metadata only)',cast=int)
+    cfg['min_rpm']=ask('Minimum RPM reference (metadata only)',cast=int)
+    cfg['max_rpm']=ask('Maximum RPM reference (metadata only)',cast=int)
+    cfg['profile']=ask('Cooling profile (quiet/balanced/cool)').lower()
     if cfg['fan_count']<1 or cfg['min_rpm']<0 or cfg['max_rpm']<=cfg['min_rpm']: raise SystemExit('Fan count/RPM range is invalid')
-    if cfg['profile'] not in ('quiet','balanced','cool'): raise SystemExit('Invalid profile')
+    if cfg['profile'] not in ('quiet','balanced','cool'): raise SystemExit('Invalid cooling profile')
     dev=Controller(cfg['serial_port'],cfg['baudrate']).connect(); dev.close()
     # Validate the selected temperature source before saving.
     get_temps(cfg['temperature_source'])
