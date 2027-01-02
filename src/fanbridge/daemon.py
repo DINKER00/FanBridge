@@ -1,5 +1,5 @@
 import time, signal, sys, serial
-from .core import load_config,get_temps,calculate_pwm
+from .core import load_config,load_control,get_temps,calculate_pwm
 from .device import Controller
 
 def run():
@@ -14,8 +14,12 @@ def run():
     try:
         while running:
             try:
-                temps=get_temps(cfg['temperature_source'])
-                pwm=calculate_pwm(temps,cfg)
+                control=load_control()
+                if control['mode']=='manual':
+                    pwm=control['pwm']
+                else:
+                    temps=get_temps(cfg['temperature_source'])
+                    pwm=calculate_pwm(temps,cfg)
                 # Re-arm the firmware watchdog after a previous safety STOP.
                 if not controller_active:
                     dev.send('ACTIVE')

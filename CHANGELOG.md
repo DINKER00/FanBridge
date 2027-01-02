@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Add manual PWM control with `fanbridge set <percentage>`.
+- Add `fanbridge set auto` to return to temperature-based automatic control.
+- Keep manual mode active across daemon restarts; runtime override resets on system reboot.
+- Update the README to explain FanBridge's target use case and manual control commands.
+
 ## 0.1.2
 
 - Fix the systemd daemon module entry point so the controller service stays running.

@@ -2,6 +2,7 @@ import json, os, glob, subprocess, time
 from pathlib import Path
 
 CONFIG = Path('/etc/fanbridge/config.json')
+CONTROL = Path('/run/fanbridge/control.json')
 DEFAULT = {
   "temperature_source":"balanced", "fan_count":3, "min_rpm":500, "max_rpm":2000,
   "profile":"balanced", "pwm_min":25, "pwm_max":100,
@@ -60,3 +61,19 @@ def calculate_pwm(temps,cfg):
     if 'gpu' in temps: demands.append(demand(temps['gpu'],cfg['gpu_start']+shift,cfg['gpu_full']))
     x=max(demands)
     return round(cfg['pwm_min'] + x*(cfg['pwm_max']-cfg['pwm_min']))
+
+
+def load_control():
+    """Return the runtime override, defaulting to automatic mode."""
+    try:
+        data=json.loads(CONTROL.read_text())
+        if data.get('mode') == 'manual':
+            pwm=data.get('pwm')
+            if isinstance(pwm, bool) or not isinstance(pwm, int) or not 0 <= pwm <= 100:
+                raise ValueError('Invalid manual PWM value')
+            return {'mode':'manual','pwm':pwm}
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        pass
+    return {'mode':'auto','pwm':None}

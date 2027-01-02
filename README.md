@@ -1,6 +1,10 @@
 # FanBridge
 
-FanBridge is a Linux PWM fan controller for Ubuntu Server. It uses a USB-connected microcontroller and compatible PWM fan hub to control connected fans according to system temperature, without relying on motherboard PWM fan-control support. **Ubuntu Server 20.04 LTS or newer is required.** FanBridge also requires compatible, separately prepared microcontroller firmware and the supported controller hardware described below.
+FanBridge is a Linux PWM fan-control system for computers whose motherboards do not provide usable PWM fan control. It is intended for desktop PCs and home servers that use 4-pin PWM fans but lack a compatible motherboard PWM output, or for systems where fan control is handled through an external PWM hub instead of the motherboard.
+
+FanBridge runs on Ubuntu Server and uses a USB-connected microcontroller to generate the PWM signal for a compatible fan hub. This lets the host adjust fan speed based on system temperature without depending on motherboard PWM-control hardware or the Linux `fancontrol` utility. The system also supports a manual PWM setting when a fixed fan speed is preferred.
+
+**Ubuntu Server 20.04 LTS or newer is required.** FanBridge requires compatible, separately prepared microcontroller firmware and the supported controller hardware described below.
 
 ## What FanBridge does
 
@@ -8,6 +12,7 @@ FanBridge is a Linux PWM fan controller for Ubuntu Server. It uses a USB-connect
 - Automatically adjusts the commanded fan PWM level as temperatures change.
 - Runs in the background as a system service.
 - Provides commands to check controller status, temperatures, and reported fan speed.
+- Supports manual PWM control and a command to return to automatic temperature-based control.
 
 FanBridge offers three cooling profiles:
 
@@ -81,11 +86,15 @@ sudo systemctl status fanbridge.service
 sudo fanbridge status       # Controller, temperature, and RPM status
 sudo fanbridge temperature  # Read the configured temperature source
 sudo fanbridge speed        # Show commanded PWM and reported RPM
+sudo fanbridge set 50       # Set a fixed 50% PWM output (within configured limits)
+sudo fanbridge set auto     # Return to automatic temperature-based control
 sudo fanbridge config       # Display the current configuration
 sudo fanbridge restart      # Restart the service
 sudo fanbridge stop         # Stop the service
 fanbridge version           # Display the installed version
 ```
+
+The `set` command accepts an integer PWM percentage within the configured `pwm_min` and `pwm_max` limits. Manual mode remains active across FanBridge service restarts and takes priority over temperature-based control until `sudo fanbridge set auto` is run. The manual override is stored under `/run`, so it resets to automatic mode after a system reboot. A manual PWM setting is a duty-cycle command, not a guaranteed fan RPM; actual speed depends on the connected fans and hub. Avoid settings that prevent adequate cooling for the system.
 
 RPM is reported only when a recent tachometer reading is available from the controller. FanBridge does not currently expose the controller's RPM data as a standard Linux `hwmon` sensor. The configured fan count and RPM range are currently informational metadata; they do not provide per-fan control or closed-loop RPM regulation.
 
